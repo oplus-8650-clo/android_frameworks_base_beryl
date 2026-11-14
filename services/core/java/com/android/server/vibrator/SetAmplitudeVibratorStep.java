@@ -82,6 +82,20 @@ final class SetAmplitudeVibratorStep extends AbstractComposedVibratorStep {
             }
 
             float amplitude = stepSegment.getAmplitude();
+            if (amplitude > 0 && mPendingVibratorOffDeadline <= now
+                    && effect.getRepeatIndex() < 0
+                    && stepSegment.getDuration() <= LiveTapWaveforms.MAX_SHORT_DURATION_MS
+                    && LiveTapWaveforms.getInstance() != null && endsPulse()) {
+                int stepId = conductor.nextVibratorCallbackStepId(getVibratorId());
+                long duration = vibrator.onShortHaptic(getVibration().id, stepId,
+                        stepSegment.getDuration(), amplitude,
+                        getVibration().callerInfo.attrs.getUsage());
+                if (duration > 0) {
+                    handleVibratorOnResult(duration);
+                    getVibration().stats.reportVibratorOn(duration);
+                    return vibratorOnNextSteps(/* segmentsPlayed= */ 1);
+                }
+            }
             if (amplitude == 0) {
                 if (mPendingVibratorOffDeadline > now) {
                     // Amplitude cannot be set to zero, so stop the vibrator.
@@ -110,6 +124,20 @@ final class SetAmplitudeVibratorStep extends AbstractComposedVibratorStep {
         } finally {
             Trace.traceEnd(Trace.TRACE_TAG_VIBRATOR);
         }
+    }
+
+    // Adjacent amplitude steps describe one continuous vibration. A silence separates pulses.
+    private boolean endsPulse() {
+        List<VibrationEffectSegment> segments = effect.getSegments();
+        for (int i = segmentIndex + 1; i < segments.size(); i++) {
+            if (!(segments.get(i) instanceof StepSegment next)) {
+                return true;
+            }
+            if (next.getDuration() > 0) {
+                return next.getAmplitude() == 0;
+            }
+        }
+        return true;
     }
 
     private List<Step> turnVibratorBackOn(long remainingDuration) {
