@@ -768,21 +768,20 @@ constructor(
                                 )
                                 .padding(horizontal = qsHorizontalMargin())
                     ) {
-                        Column(
-                            verticalArrangement =
-                                spacedBy(dimensionResource(R.dimen.qs_tile_margin_vertical))
-                        ) {
-                            if (viewModel.quickQuickSettingsViewModel.isBrightnessSliderVisible) {
-                                Element(Elements.CollapsedBrightnessSlider, Modifier) {
-                                    ShadeBrightnessSlider()
+                        val qqsViewModel = viewModel.quickQuickSettingsViewModel
+                        QuickQuickSettingsLayout(
+                            tiles = Tiles,
+                            media = Media,
+                            mediaInRow = viewModel.qqsMediaInRow,
+                            brightness = {
+                                if (qqsViewModel.isBrightnessSliderVisible) {
+                                    Element(Elements.CollapsedBrightnessSlider, Modifier) {
+                                        ShadeBrightnessSlider()
+                                    }
                                 }
-                            }
-                            QuickQuickSettingsLayout(
-                                tiles = Tiles,
-                                media = Media,
-                                mediaInRow = viewModel.qqsMediaInRow,
-                            )
-                        }
+                            },
+                            brightnessBelowTiles = qqsViewModel.isBrightnessSliderBelowTiles,
+                        )
                     }
                 }
             }
@@ -905,6 +904,8 @@ constructor(
                                 tiles = TileGrid,
                                 media = Media,
                                 mediaInRow = viewModel.qsMediaInRow,
+                                brightnessBelowTiles =
+                                    containerViewModel.isBrightnessSliderBelowTiles,
                             )
                         }
                     }
@@ -1423,38 +1424,38 @@ fun QuickQuickSettingsLayout(
     tiles: @Composable () -> Unit,
     media: @Composable () -> Unit,
     mediaInRow: Boolean,
+    brightness: @Composable () -> Unit = {},
+    brightnessBelowTiles: Boolean = false,
 ) {
-    if (mediaInRow) {
-        Row(
-            horizontalArrangement = spacedBy(QuickSettingsShade.Dimensions.HorizontalPadding),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Box(modifier = Modifier.weight(1f)) { tiles() }
-            Box(modifier = Modifier.weight(1f)) { media() }
-        }
-    } else {
-        Column(verticalArrangement = spacedBy(dimensionResource(R.dimen.qs_tile_margin_vertical))) {
-            tiles()
-            media()
-        }
-    }
+    QuickSettingsLayout(
+        brightness = brightness,
+        tiles = tiles,
+        media = media,
+        mediaInRow = mediaInRow,
+        brightnessBelowTiles = brightnessBelowTiles,
+        verticalSpacing = dimensionResource(R.dimen.qs_tile_margin_vertical),
+        horizontalAlignment = Alignment.Start,
+    )
 }
 
-/** [brightness] is nullable as it might not be there (e.g. on connected displays). */
 @Composable
-@VisibleForTesting
 fun QuickSettingsLayout(
     brightness: @Composable () -> Unit,
     tiles: @Composable () -> Unit,
     media: @Composable () -> Unit,
     mediaInRow: Boolean,
+    brightnessBelowTiles: Boolean = false,
+    verticalSpacing: Dp = QuickSettingsShade.Dimensions.VerticalPadding,
+    horizontalAlignment: Alignment.Horizontal = Alignment.CenterHorizontally,
+    modifier: Modifier = Modifier,
 ) {
-    if (mediaInRow) {
-        Column(
-            verticalArrangement = spacedBy(QuickSettingsShade.Dimensions.VerticalPadding),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            brightness()
+    Column(
+        modifier = modifier,
+        verticalArrangement = spacedBy(verticalSpacing),
+        horizontalAlignment = horizontalAlignment,
+    ) {
+        if (!brightnessBelowTiles) brightness()
+        if (mediaInRow) {
             Row(
                 horizontalArrangement = spacedBy(QuickSettingsShade.Dimensions.HorizontalPadding),
                 verticalAlignment = Alignment.CenterVertically,
@@ -1462,16 +1463,11 @@ fun QuickSettingsLayout(
                 Box(modifier = Modifier.weight(1f)) { tiles() }
                 Box(modifier = Modifier.weight(1f)) { media() }
             }
-        }
-    } else {
-        Column(
-            verticalArrangement = spacedBy(QuickSettingsShade.Dimensions.VerticalPadding),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            brightness()
+        } else {
             tiles()
-            media()
         }
+        if (brightnessBelowTiles) brightness()
+        if (!mediaInRow) media()
     }
 }
 
